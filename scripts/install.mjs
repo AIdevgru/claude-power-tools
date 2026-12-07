@@ -187,7 +187,9 @@ export function parseArgs(argv) {
   if (codexHome === undefined && argv.includes("--codex-home")) throw new Error("--codex-home needs a directory");
   // Codex is found by itself only next to the default ~/.claude: an install into any other folder
   // (a test, a second profile) must not reach into the real ~/.codex.
-  const usual = path.resolve(opts.target) === path.join(homedir(), ".claude");
+  // Windows paths differ in case (c:\ and C:\) without naming another folder.
+  const same = (x, y) => (process.platform === "win32" ? x.toLowerCase() === y.toLowerCase() : x === y);
+  const usual = same(path.resolve(opts.target), path.join(homedir(), ".claude"));
   opts.codexHome = codexHome ? path.resolve(codexHome) : usual ? process.env.CODEX_HOME || path.join(homedir(), ".codex") : null;
   return opts;
 }
