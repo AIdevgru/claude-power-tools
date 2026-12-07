@@ -21,6 +21,7 @@ plugins/<plugin>/
 extras/graphify/                    installer-only skill (--with graphify); in no plugin
 scripts/layout.mjs                  which folder holds which skill
 scripts/install.mjs, sync-shared.mjs, vendor.mjs, eval.mjs
+scripts/instructions/               rules the installer adds to CLAUDE.md and AGENTS.md
 tests/                              repo checks and use-case stories with their tests
 ```
 
