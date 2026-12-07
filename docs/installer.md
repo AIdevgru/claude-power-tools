@@ -16,6 +16,9 @@ What it does:
 - Copies Impeccable's subagents into `~/.claude/agents` when it installs Impeccable.
 - Adds [the hooks](hooks.md) of the skills it installs to `~/.claude/settings.json`, after saving
   a timestamped backup. It never removes or rewrites your existing settings.
+- Adds the [disk hygiene rules](#instruction-files-it-edits) to `~/.claude/CLAUDE.md`, and to
+  Codex's `~/.codex/AGENTS.md` when Codex is installed, after saving a backup. It changes only
+  its own block.
 - Records what it installed in `~/.claude/claude-power-tools.json`, which `/update` reads.
 
 Running it twice changes nothing. Afterwards, open `/hooks` once (or restart Claude Code) so
@@ -48,6 +51,8 @@ skill from a group you left out say which plugin or group to add, and skip that 
 | `--force` | Replace installed skills. The old copies move to `~/.claude/backups/claude-power-tools/<UTC>/`, outside `skills/`, so they don't load as duplicates. |
 | `--no-hooks` | Leave `settings.json` alone: no hooks, no setting defaults. A `--no-remote-control` in the same run is still written. |
 | `--no-remote-control` | Store `remoteControlAtStartup: false` instead of turning Remote Control on (see below). |
+| `--no-disk-hygiene` | Leave the disk hygiene rules out of `CLAUDE.md` and `AGENTS.md`, and take them out if they are there (see below). |
+| `--codex-home DIR` | Codex's config folder, whose `AGENTS.md` gets the same rules. Default: `$CODEX_HOME` or `~/.codex` when the target is `~/.claude`; none for any other target. |
 | `--target DIR` | Install into `DIR` instead of `~/.claude` (or `CLAUDE_CONFIG_DIR`). |
 
 ## Settings it turns on
@@ -63,6 +68,43 @@ and `/update` runs the same installer, so it keeps your choice too.
 
 The status line's parts aren't Claude Code settings: `/show-model`, `/show-email` and
 `/show-usage` switch them, and all start on.
+
+## Instruction files it edits
+
+Agents leave worktrees, per-task build folders, test reports and scratch files behind until a
+drive fills up. An install of the `core` group (the same runs that get the settings above) adds
+a `## Disk hygiene` block that tells every agent on the machine to clean up after itself:
+
+- check free space before anything large, and stop under 20 GB or 10% free
+- keep scratch files in the scratch folder, and one copy of heavy things
+- remove worktrees, build output, downloads and containers once the work is finished
+- stop the processes it started
+- delete only what it created, and never through a link
+- check what it leaves behind before ending a session
+
+The text is [`scripts/instructions/disk-hygiene.md`](../scripts/instructions/disk-hygiene.md).
+
+| File | When |
+|---|---|
+| `~/.claude/CLAUDE.md` (in `--target`) | Always. Created if it doesn't exist. |
+| `~/.codex/AGENTS.md` | When the Codex folder exists. The installer looks for it by itself (`$CODEX_HOME` or `~/.codex`) only when it installs into `~/.claude`; with any other `--target`, name it with `--codex-home DIR`. |
+
+How it edits them:
+
+- The block sits between two marker comments, `<!-- claude-power-tools:disk-hygiene:start -->`
+  and `...:end -->`. It is appended to the end of the file, and you can move it.
+- Later runs and `/update` rewrite only what is between the markers, and only when the text
+  changed. Put your own rules outside the block: edits inside it are replaced.
+- Before a file changes, the old one is copied to
+  `~/.claude/backups/claude-power-tools/<UTC>/instructions/`.
+- The block uses the file's own line endings.
+- `--no-disk-hygiene` swaps the block for a one-line marker comment. Later runs see the marker
+  and leave the rules out. Delete that line to get them back on the next run.
+- If the start marker is there without the end marker, the installer leaves the file alone and
+  says so.
+
+The plugins can't edit instruction files. With a plugin install, copy the file's text into your
+`CLAUDE.md` by hand.
 
 ## graphify is opt-in
 

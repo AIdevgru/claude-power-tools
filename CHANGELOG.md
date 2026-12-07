@@ -8,6 +8,19 @@ version lives in `package.json` and in each `plugins/<plugin>/.claude-plugin/plu
 
 ### Added
 
+- **Disk hygiene rules in `CLAUDE.md` and `AGENTS.md`.** A core install (a plain installer run,
+  `--all`, or `/update` of one) adds a `## Disk hygiene` block to `~/.claude/CLAUDE.md`, and to
+  Codex's `~/.codex/AGENTS.md` when Codex is installed. The rules tell agents to check free
+  space before large work, keep scratch files in the scratch folder, remove the worktrees,
+  build output, downloads and containers they made once the work is finished, stop what they
+  started, and delete only their own things.
+  - The block sits between marker comments. Later runs rewrite only that block, keep the file's
+    line endings, and back the old file up first.
+  - `--no-disk-hygiene` swaps the block for a one-line marker that keeps it out; deleting the
+    line brings it back. `--codex-home DIR` names Codex's folder for a custom `--target`.
+  - The text is `scripts/instructions/disk-hygiene.md`, and the blocks are one table,
+    `INSTRUCTION_BLOCKS` in `scripts/install.mjs`.
+
 - **Every enhancement has a switch, and starts on.**
   - **Remote Control in every session:** a core install (a plain installer run, `--all`, or
     `/update` of one) sets `remoteControlAtStartup: true` in `settings.json` when it isn't set

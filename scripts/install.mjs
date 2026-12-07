@@ -4,7 +4,8 @@
 // plugins register the same hooks themselves.
 //
 //   node scripts/install.mjs [--target DIR] [--with ui,projects,graphify] [--all] [--skills a,b]
-//                            [--link] [--force] [--no-hooks] [--dry-run]
+//                            [--link] [--force] [--no-hooks] [--no-disk-hygiene]
+//                            [--codex-home DIR] [--dry-run]
 //
 //   --target DIR    config dir (default: $CLAUDE_CONFIG_DIR or ~/.claude)
 //   (default)       the core skills: everything in the power-tools plugin
@@ -20,6 +21,12 @@
 //                   the same run is still written)
 //   --no-remote-control
 //                   store remoteControlAtStartup: false instead of the default true
+//   --no-disk-hygiene
+//                   don't add the disk hygiene rules to CLAUDE.md and AGENTS.md; take them out
+//                   if they are there, and leave a marker so later runs keep them out
+//   --codex-home DIR
+//                   Codex's config dir, whose AGENTS.md gets the same rules (default: $CODEX_HOME
+//                   or ~/.codex when the target is ~/.claude; none for any other target)
 //   --dry-run       print what would change, change nothing
 //
 // Where each skill lives (plugins/<plugin>/skills/<name>, extras/<name>) comes from layout.mjs.
@@ -39,6 +46,12 @@
 // group (a plain run, --all, or /update of an install whose manifest recorded core). They are written to
 // settings.json only when it doesn't have them yet, so a value the owner set in /config or by hand
 // always stays. Its --no-<flag> writes the off value, which later runs and /update then keep.
+//
+// Rules the collection adds to the owner's instruction files (INSTRUCTION_BLOCKS) also come with
+// the core group. Each is a block between two marker comments in <target>/CLAUDE.md and, when
+// Codex is installed, <codex home>/AGENTS.md. A run rewrites only what is between the markers, so
+// the rest of the file is the owner's. Its --no-<flag> swaps the block for a one-line "off"
+// marker, which later runs and /update leave alone; deleting that line turns the rules back on.
 //
 // A recorded skill that a release retired (RETIRED in layout.mjs) is taken out on every run: its
 // link is removed, a copied folder moves to the backup folder, and it leaves the manifest. An
@@ -62,6 +75,57 @@ export const MANIFEST = "claude-power-tools.json";
 export const SETTING_DEFAULTS = [
   { key: "remoteControlAtStartup", on: true, off: false, flag: "remote-control", what: "Remote Control in every new session; /config's \"Enable Remote Control for all sessions\" changes it" },
 ];
+
+// Rules an install writes into the owner's instruction files. `file` is the block's text in the
+// source repo; `flag` names the --no-<flag> option that takes it out.
+export const INSTRUCTION_BLOCKS = [
+  { id: "disk-hygiene", flag: "disk-hygiene", file: "scripts/instructions/disk-hygiene.md", what: "disk hygiene rules: agents remove the worktrees, build output and scratch files they create" },
+];
+
+const blockMarks = (id) => ({
+  start: `<!-- claude-power-tools:${id}:start -->`,
+  end: `<!-- claude-power-tools:${id}:end -->`,
+  off: `<!-- claude-power-tools:${id}:off (delete this line to get the rules back on the next install or /update) -->`,
+  offPrefix: `<!-- claude-power-tools:${id}:off`,
+});
+
+// Puts one managed block into an instruction file's text, or takes it out. Returns the new text
+// and what changed: "added", "updated", "removed" (block swapped for the off marker), "off" (off
+// marker added to a file without the block), "damaged" (a start marker with no end; left alone)
+// or null. The file's own line endings are kept, and nothing outside the markers changes.
+export function applyInstructionBlock(text, block, body, { off = false } = {}) {
+  const marks = blockMarks(block.id);
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = [
+    marks.start,
+    `<!-- Written by the claude-power-tools installer, which rewrites this block. Put your own rules outside it. --no-${block.flag} takes it out. -->`,
+    ...body.trim().split(/\r?\n/),
+    marks.end,
+  ];
+  const wanted = lines.join(eol);
+  const start = text.indexOf(marks.start);
+  const end = text.indexOf(marks.end, Math.max(start, 0));
+  if (start >= 0 && end < 0) return { text, change: "damaged" };
+  const has = start >= 0;
+  const isOff = text.includes(marks.offPrefix);
+  const append = (piece) => (text.trim() ? `${text.replace(/\s+$/, "")}${eol}${eol}${piece}${eol}` : `${piece}${eol}`);
+  if (has) {
+    const piece = off ? marks.off : wanted;
+    const current = text.slice(start, end + marks.end.length);
+    if (current === piece) return { text, change: null };
+    return { text: text.slice(0, start) + piece + text.slice(end + marks.end.length), change: off ? "removed" : "updated" };
+  }
+  if (isOff) return { text, change: null };
+  return off ? { text: append(marks.off), change: "off" } : { text: append(wanted), change: "added" };
+}
+
+// The instruction files an install manages: CLAUDE.md in the target and, when Codex's config dir
+// exists, its AGENTS.md.
+export function instructionFiles(opts) {
+  const files = [{ file: path.join(opts.target, "CLAUDE.md"), backup: "CLAUDE.md" }];
+  if (opts.codexHome && existsSync(opts.codexHome)) files.push({ file: path.join(opts.codexHome, "AGENTS.md"), backup: path.join("codex", "AGENTS.md") });
+  return files;
+}
 
 export const availableSkills = (repo = REPO) => Object.keys(skillMap(repo)).sort();
 
@@ -99,7 +163,8 @@ const list = (v) => v.split(",").map((s) => s.trim()).filter(Boolean);
 
 export function parseArgs(argv) {
   const opts = { target: process.env.CLAUDE_CONFIG_DIR || path.join(homedir(), ".claude"), skills: null, with: [], all: false, source: REPO, link: false, force: false, hooks: true, off: [], dryRun: false };
-  const offFlags = new Map(SETTING_DEFAULTS.map((d) => [`--no-${d.flag}`, d.flag]));
+  const offFlags = new Map([...SETTING_DEFAULTS, ...INSTRUCTION_BLOCKS].map((d) => [`--no-${d.flag}`, d.flag]));
+  let codexHome;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (offFlags.has(a)) {
@@ -112,12 +177,18 @@ export function parseArgs(argv) {
     else if (a === "--all") opts.all = true;
     else if (a === "--source") opts.source = path.resolve(argv[++i]);
     else if (a === "--link") opts.link = true;
+    else if (a === "--codex-home") codexHome = argv[++i];
     else if (a === "--force") opts.force = true;
     else if (a === "--no-hooks") opts.hooks = false;
     else if (a === "--dry-run") opts.dryRun = true;
     else throw new Error(`unknown option ${a}`);
   }
   if (!opts.target) throw new Error("--target needs a directory");
+  if (codexHome === undefined && argv.includes("--codex-home")) throw new Error("--codex-home needs a directory");
+  // Codex is found by itself only next to the default ~/.claude: an install into any other folder
+  // (a test, a second profile) must not reach into the real ~/.codex.
+  const usual = path.resolve(opts.target) === path.join(homedir(), ".claude");
+  opts.codexHome = codexHome ? path.resolve(codexHome) : usual ? process.env.CODEX_HOME || path.join(homedir(), ".codex") : null;
   return opts;
 }
 
@@ -252,7 +323,7 @@ export function install(opts, log = console.log) {
 
   const skillsDir = path.join(opts.target, "skills");
   const backupDir = path.join(opts.target, "backups", "claude-power-tools", stamp());
-  const report = { installed: [], relinked: [], retired: [], replacedLinks: [], staleLinks: [], skipped: [], backedUp: [], agents: [], agentsSkipped: [], hooksAdded: [], settingsSet: [], settingsBackup: null, notes: [], manifest: null };
+  const report = { installed: [], relinked: [], retired: [], replacedLinks: [], staleLinks: [], skipped: [], backedUp: [], agents: [], agentsSkipped: [], hooksAdded: [], settingsSet: [], settingsBackup: null, instructions: [], notes: [], manifest: null };
   if (!opts.dryRun) mkdirSync(skillsDir, { recursive: true });
   const link = (src, dest) => symlinkSync(src, dest, process.platform === "win32" ? "junction" : "dir");
   const isStale = (name) => staleLink(path.join(skillsDir, name), path.join(repo, skills[name].dir), repo);
@@ -367,7 +438,40 @@ export function install(opts, log = console.log) {
   }
 
   // --no-hooks leaves settings.json alone, except for an off switch asked for in the same run.
-  const off = opts.off ?? [];
+  const allOff = opts.off ?? [];
+  const off = allOff.filter((f) => SETTING_DEFAULTS.some((d) => d.flag === f));
+  // The core group, asked for now or recorded by an earlier install. Only a recorded group counts,
+  // not one guessed from the skills, so `--skills pr-dashboard` alone gets neither the setting
+  // defaults nor the instruction blocks.
+  const hasCore = [...selectedGroups(opts), ...(before?.groups ?? [])].includes("core");
+
+  // Instruction blocks: with the core group, or when this run turns one off.
+  for (const block of INSTRUCTION_BLOCKS) {
+    const turnOff = allOff.includes(block.flag);
+    const src = path.join(repo, block.file);
+    // A source from before the block existed has no text for it; an off switch needs none.
+    if (!(turnOff || (hasCore && existsSync(src)))) continue;
+    const body = turnOff ? "" : readFileSync(src, "utf8");
+    for (const { file, backup } of instructionFiles(opts)) {
+      const old = existsSync(file) ? readFileSync(file, "utf8") : "";
+      const { text, change } = applyInstructionBlock(old, block, body, { off: turnOff });
+      if (!change) continue;
+      const entry = { id: block.id, file: slash(file), change, backup: null };
+      if (change !== "damaged" && !opts.dryRun) {
+        if (old) {
+          const bak = path.join(backupDir, "instructions", backup);
+          if (!existsSync(bak)) {
+            mkdirSync(path.dirname(bak), { recursive: true });
+            cpSync(file, bak);
+          }
+          entry.backup = slash(bak);
+        }
+        writeFileSync(file, text);
+      }
+      report.instructions.push(entry);
+    }
+  }
+
   if (opts.hooks || off.length) {
     const settingsPath = path.join(opts.target, "settings.json");
     let settings = {};
@@ -381,9 +485,8 @@ export function install(opts, log = console.log) {
     }
     const { settings: hooked, added } = opts.hooks ? mergeHooks(settings, hooksFor(selected, skillsDir, repo)) : { settings, added: [] };
     // The defaults come with the core group, as its plugin's enhancements: a plain run, --all, or
-    // /update of an install whose manifest recorded core. Only a recorded group counts, not one
-    // guessed from the skills, so `--skills pr-dashboard` alone never gets them.
-    const core = opts.hooks && [...selectedGroups(opts), ...(before?.groups ?? [])].includes("core");
+    // /update of an install whose manifest recorded core.
+    const core = opts.hooks && hasCore;
     const { settings: merged, set } = applySettingDefaults(hooked, off, { defaults: core });
     report.hooksAdded = added;
     report.settingsSet = set;
@@ -435,6 +538,14 @@ export function install(opts, log = console.log) {
     }
     if (report.settingsBackup) log(`settings backup: ${report.settingsBackup}`);
     else if (!report.hooksAdded.length && !report.settingsSet.length) log("settings.json unchanged");
+  }
+  for (const i of report.instructions) {
+    const block = INSTRUCTION_BLOCKS.find((b) => b.id === i.id);
+    if (i.change === "damaged") log(`left alone: ${i.file} has the start of the ${i.id} block but not its end; fix or delete that block and run again`);
+    else if (i.change === "added") log(`${pre}add the ${i.id} block to ${i.file} (${block.what}; --no-${block.flag} takes it out)`);
+    else if (i.change === "updated") log(`${pre}update the ${i.id} block in ${i.file}`);
+    else log(`${pre}${i.change === "removed" ? "take the" : "keep the"} ${i.id} block out of ${i.file} (a one-line marker keeps it out; delete that line to get it back)`);
+    if (i.backup) log(`instructions backup: ${i.backup}`);
   }
   if (!opts.skills) {
     const inGroup = Object.fromEntries(GROUPS.map((g) => [g, skillsInGroups([g], repo, skills)]));

@@ -21,7 +21,9 @@ skills on her laptop.
    from before groups were recorded gets them from its skills.
    It also sets `remoteControlAtStartup: true` when `settings.json` doesn't set it
    yet, so every new session starts with Remote Control (`--no-remote-control`
-   stores `false`; see `enhancement-switches.md`).
+   stores `false`; see `enhancement-switches.md`). And it adds the disk hygiene
+   rules to `~/.claude/CLAUDE.md` (`--no-disk-hygiene` leaves them out; see
+   `disk-hygiene.md`).
 3. She runs the installer again by accident. Nothing is duplicated: skills that
    already exist are skipped, hooks already present are left alone, and a setting
    already there keeps its value.

@@ -310,6 +310,11 @@ Nothing to set up. Every enhancement starts on and has a switch:
   switch as `/config`'s "Enable Remote Control for all sessions". It does this only when
   `settings.json` doesn't set it yet, so your own choice stays. `--no-remote-control` stores
   `false`. A plugin install leaves it to `/config`.
+- **Disk hygiene rules:** a core install adds a `## Disk hygiene` block to `~/.claude/CLAUDE.md`
+  (and Codex's `~/.codex/AGENTS.md` when Codex is installed). It tells every agent to remove the
+  worktrees, build output and scratch files it creates, and to check free space before large
+  work. Only the block between its markers is ever rewritten. `--no-disk-hygiene` takes it out.
+  A plugin install can't edit those files; see [docs/installer.md](docs/installer.md#instruction-files-it-edits).
 - **The status line's parts:** `/show-model`, `/show-email` and `/show-usage`.
 - **The usage hook:** `/usage-handoff off`.
 
