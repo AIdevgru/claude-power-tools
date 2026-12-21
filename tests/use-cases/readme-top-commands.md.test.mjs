@@ -25,7 +25,8 @@ function skillFiles() {
 
 // Bare words that select a mode rather than name a value.
 const SUBCOMMANDS = new Set(["line", "prs", "actions", "quick", "all", "status", "board", "send", "init", "watch", "now",
-  "check", "allow", "deny", "enable", "disable", "merge-gate", "resume", "once", "manual", "auto", "list", "scan"]);
+  "check", "allow", "deny", "enable", "disable", "merge-gate", "resume", "once", "manual", "auto", "list", "scan",
+  "show", "accounts", "statusline"]);
 
 const hint = (file) => /^argument-hint:\s*"?(.*?)"?\s*$/m.exec(readFileSync(file, "utf8"))?.[1] ?? "";
 

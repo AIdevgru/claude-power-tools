@@ -8,7 +8,7 @@ const SKILL = readFileSync(skillFile("ticket-to-pr", "SKILL.md"), "utf8");
 
 test("ticket-to-pr triggers on its command and takes a ticket key", () => {
   assert.match(SKILL, /^name: ticket-to-pr$/m);
-  assert.match(SKILL, /^description:.*'\/ticket-to-pr <key>'.*'act on <key>'.*\/ticket-triage/m);
+  assert.match(SKILL, /^description:.*'\/ticket-to-pr <key>'.*'act on <key>'/m);
   assert.match(SKILL, /^argument-hint:.*ABC-12.*#42.*--no-ui.*--score N/m);
   assert.match(SKILL, /If it's empty, ask once/);
 });

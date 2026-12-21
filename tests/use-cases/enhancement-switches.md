@@ -37,13 +37,14 @@ start, and wants to turn off any piece without editing JSON by hand.
 1. Lee's status line reads
    `Opus 5.5 · lee@example.com (+1) · 5h 64% (resets 12:10 AM EST) · week 49% (resets ...)`.
    All three parts start on: the model, the account and the usage.
-2. Lee is about to share the screen, so Lee types `/show-email`. With no argument it flips the
-   part: `show-email: off (the logged-in account)`. The next refresh reads
+2. Lee is about to share the screen, so Lee types `/usage-handoff show email off`. It answers
+   `show-email: off (the logged-in account)`. The next refresh reads
    `Opus 5.5 · 5h 64% (resets ...) · week 49% (resets ...)`. The `(+1)` count of other accounts goes
    with the email, since it's about accounts too.
-3. After the call, `/show-email on` brings it back. `on` and `off` set the part, whatever it was.
-4. `/show-model off` drops the model, and the line starts with the account.
-   `/show-usage off` drops the percentages, the resets, an old reading's age and a failed
+3. After the call, `/usage-handoff show email on` brings it back. `on` and `off` set the part,
+   whatever it was; `toggle` flips it. `/usage-handoff show` alone lists all three.
+4. `/usage-handoff show model off` drops the model, and the line starts with the account.
+   `/usage-handoff show usage off` drops the percentages, the resets, an old reading's age and a failed
    reading's error. If the fleet is handing off at the limit, the line still says
    `handing off, back 4:00 PM EST`, even with no reading, because that's the fleet stopping, not a
    number.
@@ -51,9 +52,9 @@ start, and wants to turn off any piece without editing JSON by hand.
 6. The switches are stored in `~/.claude/usage-handoff/config.json` under `show`, next to the hook
    switch. They cover every session on the machine, and each status line picks them up at its next
    refresh.
-7. Sam hasn't set up the status line yet (in `settings.json` or `settings.local.json`). `/show-usage off` still stores the choice and adds
+7. Sam hasn't set up the status line yet (in `settings.json` or `settings.local.json`). `/usage-handoff show usage off` still stores the choice and adds
    `The status line isn't set up yet: /usage-handoff statusline shows how.`
-8. The three commands start only when typed (`disable-model-invocation`), so Claude never switches
-   a part on its own. Each one runs usage-handoff's script next to it
-   (`usage.mjs show <part> on|off|toggle`). If usage-handoff isn't installed, the command says that
-   usage-handoff draws the status line.
+8. Claude switches a part only when Lee asks for it. The words after `show` go to
+   usage-handoff's script as they are (`usage.mjs show <part> on|off|toggle`). Up to 0.7.0
+   these were three commands of their own, `show-model`, `show-email` and `show-usage`; an
+   install takes those out and names the command that replaced each.

@@ -1,6 +1,6 @@
 ---
 name: ticket-to-pr
-description: "Take one Jira or GitHub ticket to a reviewed PR: track it, build in a fresh worktree with tests, run the UI gate, open and review the PR, move the ticket to In Review, then ask the owner to merge or hold. Trigger on '/ticket-to-pr <key>', 'act on <key>', or an 'act' pick in /ticket-triage."
+description: "Take one Jira or GitHub ticket to a reviewed PR: track it, build in a fresh worktree with tests, run the UI gate, open and review the PR, move the ticket to In Review, then ask the owner to merge or hold. Trigger on '/ticket-to-pr <key>', or 'act on <key>'."
 user-invocable: true
 disable-model-invocation: false
 argument-hint: "<ticket key, e.g. ABC-12 or #42> [--no-ui] [--score N]"

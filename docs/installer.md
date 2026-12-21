@@ -1,12 +1,12 @@
 # The installer
 
 `scripts/install.mjs` installs the skills into `~/.claude/skills`, so they get plain names like
-`/fleet-manager`. Use it **or** the plugins, not both: with both, every hook runs twice.
+`/pr-dashboard`. Use it **or** the plugins, not both: with both, every hook runs twice.
 
 ```sh
 node scripts/install.mjs --dry-run      # show what would change
 node scripts/install.mjs --link         # link the core skills, so `git pull` updates them
-node scripts/install.mjs --all --link   # core, UI and project skills
+node scripts/install.mjs --all --link   # core and UI skills
 node scripts/install.mjs                # copy skills instead of linking them
 ```
 
@@ -15,7 +15,8 @@ What it does:
 - Copies each skill into `~/.claude/skills`, or links it with `--link`.
 - Copies Impeccable's subagents into `~/.claude/agents` when it installs Impeccable.
 - Adds [the hooks](hooks.md) of the skills it installs to `~/.claude/settings.json`, after saving
-  a timestamped backup. It never removes or rewrites your existing settings.
+  a timestamped backup. It never rewrites your existing settings, and takes out only
+  the hooks of a [retired skill](#retired-skills) it installed.
 - Adds the [disk hygiene rules](#instruction-files-it-edits) to `~/.claude/CLAUDE.md`, and to
   Codex's `~/.codex/AGENTS.md` when Codex is installed, after saving a backup. It changes only
   its own block.
@@ -26,17 +27,16 @@ running sessions load the hooks.
 
 ## Groups
 
-The skills come in the same groups as the three plugins, plus graphify on its own:
+The skills come in the same groups as the two plugins, plus graphify on its own:
 
 | Group | Same as plugin | Skills |
 |---|---|---|
-| `core` (default) | `power-tools` | all, fleet-manager, fleet-status, pr-dashboard, request-inbox, usage-handoff, show-model, show-email, show-usage, implement-to-pr, finish-pr, ticket-to-pr, ticket-triage, issues-to-plan, combine-prs, drain-pr-queue, git-guard, update |
-| `ui` | `power-tools-ui` | ux-mockup, ui-critique-loop, ui-finalize, video, impeccable (and its 4 subagents) |
-| `projects` | `power-tools-projects` | new-project, project, deploy |
+| `core` (default) | `power-tools` | all, pr-dashboard, usage-handoff, implement-to-pr, finish-pr, ticket-to-pr, combine-prs, git-guard, update |
+| `ui` | `power-tools-ui` | ux-mockup, ui-critique-loop, screenreader (and its persona subagent), impeccable (and its 4 subagents) |
 | `graphify` | none | graphify |
 
-A plain run installs `core`. `--with ui,projects,graphify` adds groups, `--all` installs `core`,
-`ui` and `projects`, and `--skills a,b` installs exactly the skills you name. Skills that call a
+A plain run installs `core`. `--with ui,graphify` adds groups, `--all` installs `core`
+and `ui`, and `--skills a,b` installs exactly the skills you name. Skills that call a
 skill from a group you left out say which plugin or group to add, and skip that step.
 
 ## Options
@@ -45,8 +45,8 @@ skill from a group you left out say which plugin or group to add, and skip that 
 |---|---|
 | `--dry-run` | Show the plan and change nothing. |
 | `--link` | Link each skill folder to this clone instead of copying it. |
-| `--with a,b` | Also install these groups (`ui`, `projects`, `graphify`) or single skills. |
-| `--all` | Install `core`, `ui` and `projects`. graphify still needs `--with graphify`. |
+| `--with a,b` | Also install these groups (`ui`, `graphify`) or single skills. |
+| `--all` | Install `core` and `ui`. graphify still needs `--with graphify`. |
 | `--skills a,b` | Install only these skills. |
 | `--force` | Replace installed skills. The old copies move to `~/.claude/backups/claude-power-tools/<UTC>/`, outside `skills/`, so they don't load as duplicates. |
 | `--no-hooks` | Leave `settings.json` alone: no hooks, no setting defaults. A `--no-remote-control` in the same run is still written. |
@@ -66,8 +66,8 @@ and `/update` runs the same installer, so it keeps your choice too.
 |---|---|---|
 | `remoteControlAtStartup` (Remote Control in every new session; `/config`: "Enable Remote Control for all sessions") | `true` | `--no-remote-control` stores `false`, or set it to `false` in `/config`. Its `default` there removes the key, so the next run sets it again. |
 
-The status line's parts aren't Claude Code settings: `/show-model`, `/show-email` and
-`/show-usage` switch them, and all start on.
+The status line's parts aren't Claude Code settings: `/usage-handoff show <part> on|off`
+switches them, and all start on.
 
 ## Instruction files it edits
 
@@ -121,7 +121,7 @@ Up to 0.5 every skill sat in `<clone>/skills/<name>`. From 0.6 they live in
 `--link` install's links point at folders that no longer exist. Every `--link` installer run
 re-links each skill the manifest records, plus each skill you select, whose link is broken or
 points elsewhere in this clone, and prints `re-link N skill(s) to their new folders`. It keeps the
-set of skills you had, including the UI and project skills. A link to some other working copy is
+set of skills you had, including the UI skills. A link to some other working copy is
 left alone. A run without `--link` never links: it replaces a selected stale link with a copy
 (backed up) and names the recorded ones it left, so rerun with `--link` to re-link those.
 
@@ -138,11 +138,13 @@ affected by the move; to refresh them from 0.5, run `node scripts/install.mjs --
 
 ## Retired skills
 
-When a release retires a skill (0.7.0 retired `ship-plan`; use `/implement-to-pr --review-plan --merge`),
+When a release retires a skill (the README lists [the ones removed so far](../README.md#skills-that-were-removed)),
 the next installer run or `/update --force` takes it out if the manifest records it: a linked
 skill's link is removed, a copied one moves to `~/.claude/backups/claude-power-tools/<UTC>/`, and
-it leaves the manifest. It prints `remove retired skill <name> (use /<replacement>)`. A folder of
-that name the manifest doesn't record isn't touched.
+it leaves the manifest. Its hooks come out of `settings.json`, after a backup, because their script
+is gone; `--no-hooks` leaves them for you to remove. It prints
+`remove retired skill <name> (use /<replacement>)`. A folder of that name the manifest doesn't
+record isn't touched, and neither are its hooks.
 
 ## Updating
 

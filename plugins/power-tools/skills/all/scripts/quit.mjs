@@ -55,7 +55,10 @@ export function parsePs(text) {
 
 export function listProcesses(platform = process.platform) {
   if (platform === "win32") {
-    const ps = "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress";
+    // Windows PowerShell writes the console's code page, where characters such as an arrow or a bullet
+    // in anyone's command line become raw control bytes. So everything outside ASCII is sent as \uXXXX.
+    const ps = "$j = Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress; "
+      + "[regex]::Replace($j, '[^\\x20-\\x7e]', { param($m) '\\u{0:x4}' -f [int][char]$m.Value })";
     const r = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], { encoding: "utf8", windowsHide: true, maxBuffer: 64 << 20 });
     if (r.status !== 0) throw new Error(`process list failed: ${r.stderr || r.error?.message}`);
     const rows = JSON.parse(r.stdout || "[]");

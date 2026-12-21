@@ -55,4 +55,4 @@ Every pipeline runs this gate once the PR is open (so its notes have a PR body t
 
 **Review what the gate changed.** If the gate committed code, run `code-review` at `high` over those commits before the pipeline calls the PR done, and fix the findings.
 
-Overdrive is not part of this gate. For an ambitious pass, use `/ui-finalize` (the owner picks the direction) or `/ux-mockup` (picks the recommended direction itself), both in the `power-tools-ui` plugin.
+Overdrive is not part of this gate. For an ambitious pass, use `/ux-mockup` (it picks the recommended direction itself), or the owner runs Impeccable's overdrive command and picks the direction. Both are in the `power-tools-ui` plugin.

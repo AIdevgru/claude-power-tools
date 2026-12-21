@@ -25,12 +25,12 @@ Priya installed the power tools a month ago and hears a new version is out.
    scope or in the project they run it in), and `--force` runs them. A plugin
    installed only in another project, or a managed one, isn't touched, and
    `/update` never installs a plugin they didn't have. The one exception is the
-   move to 0.6, when the skills started shipping as three plugins. The
+   move to 0.6, when the skills started shipping as separate plugins. The
    marketplace renames the old `claude-power-tools` plugin to `power-tools`, which
    moves its enabled setting but not its install record, so `claude plugin update
    power-tools` would say it isn't installed; when the old record is there,
-   `/update` installs `power-tools` instead. Only then does it name each of
-   `power-tools-ui` and `power-tools-projects` that isn't installed, with its
+   `/update` installs `power-tools` instead. Only then does it name
+   `power-tools-ui`, if it isn't installed, with its
    install command, and leave installing them to the owner. Later updates don't
    repeat that list.
 7. Priya's clone is still on 0.5, with every skill in `<clone>/skills/`. 0.6 moved
@@ -46,7 +46,7 @@ Priya installed the power tools a month ago and hears a new version is out.
 8. Every `/update` ends with the doctor. It runs each installed hook script with
    `--self-test` through the path its hook uses, so a linked install is probed
    through its links, all at once so the check costs one probe's time. It
-   reports "All 4 hooks respond", or names each hook that doesn't run, or that
+   reports "All 2 hooks respond", or names each hook that doesn't run, or that
    `settings.json` doesn't register for every event it needs (git-guard
    registered for PreToolUse but not UserPromptSubmit records no approvals). On
    a plugin install, where the plugin registers the hooks, only the probes run,
@@ -61,5 +61,6 @@ Priya installed the power tools a month ago and hears a new version is out.
     the new version's list of retired skills, says which of hers it will remove
     and what replaces each (`use /implement-to-pr --review-plan --merge`), and
     `--force` runs that version's installer, which removes them, even when
-    there is nothing else to update. A skill the new version simply no longer
+    there is nothing else to update. A retired skill with nothing to replace it
+    is listed without a command. A skill the new version simply no longer
     ships is still left in place.

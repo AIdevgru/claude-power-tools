@@ -1,17 +1,7 @@
 {
-  "description": "power-tools hooks: git-guard (and its merge approvals), the /fleet-manager debounce, the usage-handoff check, and the session-start checks for the request inbox and hook health.",
+  "description": "power-tools hooks: git-guard (and its merge approvals), the usage-handoff check, and the session-start check of hook health.",
   "hooks": {
     "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/fleet-manager/scripts/debounce.mjs\"",
-            "timeout": 45,
-            "statusMessage": "Checking /fleet-manager debounce"
-          }
-        ]
-      },
       {
         "hooks": [
           {
@@ -32,17 +22,6 @@
       }
     ],
     "PreToolUse": [
-      {
-        "matcher": "Skill",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/fleet-manager/scripts/debounce.mjs\"",
-            "timeout": 45,
-            "statusMessage": "Checking /fleet-manager debounce"
-          }
-        ]
-      },
       {
         "matcher": "Bash|PowerShell",
         "hooks": [
@@ -77,15 +56,6 @@
       }
     ],
     "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/skills/request-inbox/scripts/inbox.mjs\" --hook",
-            "timeout": 15
-          }
-        ]
-      },
       {
         "hooks": [
           {

@@ -233,6 +233,32 @@ export function mergeHooks(settings, hooks) {
   return { settings: merged, added };
 }
 
+// Takes out the hooks that run a script from the named skills' folders under skillsDir, and any
+// group or event left empty. A retired skill's script is gone, so its hook would fail every time.
+export function removeHooks(settings, names, skillsDir) {
+  const merged = structuredClone(settings);
+  const removed = [];
+  const folders = names.map((n) => `${slash(skillsDir)}/${n}/`);
+  const ours = (h) => folders.some((f) => slash(String(h.command ?? "")).includes(f));
+  for (const [event, groups] of Object.entries(merged.hooks ?? {})) {
+    if (!groups.some((g) => (g.hooks ?? []).some(ours))) continue;
+    const kept = [];
+    for (const group of groups) {
+      const gone = (group.hooks ?? []).filter(ours);
+      if (!gone.length) {
+        kept.push(group);
+        continue;
+      }
+      removed.push(`${event}${group.matcher ? `[${group.matcher}]` : ""}: ${gone.map((h) => h.command).join("; ")}`);
+      const rest = group.hooks.filter((h) => !ours(h));
+      if (rest.length) kept.push({ ...group, hooks: rest });
+    }
+    if (kept.length) merged.hooks[event] = kept;
+    else delete merged.hooks[event];
+  }
+  return { settings: merged, removed };
+}
+
 // Fills in each SETTING_DEFAULTS key settings.json doesn't have. A flag in `off` writes its off
 // value even over a value already there, since the owner just asked for it. With defaults false
 // (an install without the core group) only those flags are written.
@@ -325,7 +351,7 @@ export function install(opts, log = console.log) {
 
   const skillsDir = path.join(opts.target, "skills");
   const backupDir = path.join(opts.target, "backups", "claude-power-tools", stamp());
-  const report = { installed: [], relinked: [], retired: [], replacedLinks: [], staleLinks: [], skipped: [], backedUp: [], agents: [], agentsSkipped: [], hooksAdded: [], settingsSet: [], settingsBackup: null, instructions: [], notes: [], manifest: null };
+  const report = { installed: [], relinked: [], retired: [], replacedLinks: [], staleLinks: [], skipped: [], backedUp: [], agents: [], agentsSkipped: [], hooksAdded: [], hooksRemoved: [], settingsSet: [], settingsBackup: null, instructions: [], notes: [], manifest: null };
   if (!opts.dryRun) mkdirSync(skillsDir, { recursive: true });
   const link = (src, dest) => symlinkSync(src, dest, process.platform === "win32" ? "junction" : "dir");
   const isStale = (name) => staleLink(path.join(skillsDir, name), path.join(repo, skills[name].dir), repo);
@@ -352,7 +378,7 @@ export function install(opts, log = console.log) {
   // Recorded skills a release retired. Only recorded ones: an entry the manifest doesn't list was
   // not installed by us. A link (symlink or junction) is removed, which leaves what it points at;
   // a real folder is a copy install and is backed up, never deleted.
-  for (const name of recorded.filter((n) => RETIRED[n] && !skills[n])) {
+  for (const name of recorded.filter((n) => Object.hasOwn(RETIRED, n) && !skills[n])) {
     const dest = path.join(skillsDir, name);
     let entry = null;
     try {
@@ -485,14 +511,16 @@ export function install(opts, log = console.log) {
         throw new Error(`${settingsPath} is not valid JSON (${e.message}); fix it, or rerun with --no-hooks`);
       }
     }
-    const { settings: hooked, added } = opts.hooks ? mergeHooks(settings, hooksFor(selected, skillsDir, repo)) : { settings, added: [] };
+    const { settings: cleaned, removed } = opts.hooks ? removeHooks(settings, report.retired, skillsDir) : { settings, removed: [] };
+    const { settings: hooked, added } = opts.hooks ? mergeHooks(cleaned, hooksFor(selected, skillsDir, repo)) : { settings, added: [] };
     // The defaults come with the core group, as its plugin's enhancements: a plain run, --all, or
     // /update of an install whose manifest recorded core.
     const core = opts.hooks && hasCore;
     const { settings: merged, set } = applySettingDefaults(hooked, off, { defaults: core });
     report.hooksAdded = added;
+    report.hooksRemoved = removed;
     report.settingsSet = set;
-    if ((added.length || set.length) && !opts.dryRun) {
+    if ((added.length || removed.length || set.length) && !opts.dryRun) {
       if (existsSync(settingsPath)) {
         report.settingsBackup = slash(`${settingsPath}.bak-${stamp()}`);
         cpSync(settingsPath, report.settingsBackup);
@@ -511,7 +539,7 @@ export function install(opts, log = console.log) {
       mode: opts.link ? "link" : "copy",
       source: slash(repo),
       skills: [...new Set([...recorded, ...report.installed, ...report.relinked])].filter((n) => !report.retired.includes(n)).sort(),
-      groups: [...new Set([...(before?.groups ?? groupsOf(recorded, skills)), ...selectedGroups(opts)])].sort(),
+      groups: [...new Set([...(before?.groups ?? groupsOf(recorded, skills)), ...selectedGroups(opts)])].filter((g) => GROUPS.includes(g)).sort(),
       updated: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
     };
     if (!opts.dryRun) writeFileSync(path.join(opts.target, MANIFEST), JSON.stringify(report.manifest, null, 2) + "\n");
@@ -522,12 +550,17 @@ export function install(opts, log = console.log) {
   if (report.relinked.length) log(`${pre}re-link ${report.relinked.length} skill(s) to their new folders in ${slash(repo)}: ${report.relinked.join(", ")}`);
   if (report.replacedLinks.length) log(`${pre}replace ${report.replacedLinks.length} stale link(s) with copies: ${report.replacedLinks.join(", ")}`);
   if (report.staleLinks.length) log(`left alone: ${report.staleLinks.length} recorded skill(s) whose link is stale (${report.staleLinks.join(", ")}); run the installer with --link in your clone to re-link them`);
-  for (const n of report.retired) log(`${pre}remove retired skill ${n} (use /${RETIRED[n]})`);
+  for (const n of report.retired) log(`${pre}remove retired skill ${n}${RETIRED[n] ? ` (use /${RETIRED[n]})` : ""}`);
   if (report.skipped.length) log(`skipped (already installed; --force replaces them): ${report.skipped.join(", ")}`);
   if (report.agents.length) log(`${pre}install ${report.agents.length} agent(s) into ${slash(agentsDir)}: ${report.agents.join(", ")}`);
   if (report.agentsSkipped.length) log(`agents skipped (already installed; --force replaces them): ${report.agentsSkipped.join(", ")}`);
   for (const b of report.backedUp) log(`${pre}back up the old copy to ${b}`);
+  if (!opts.hooks && report.retired.length) log("settings.json left alone (--no-hooks): take out any hook that runs a retired skill's script yourself");
   if (opts.hooks || off.length) {
+    if (report.hooksRemoved.length) {
+      log(`${pre}remove ${report.hooksRemoved.length} hook(s) of retired skills from ${slash(path.join(opts.target, "settings.json"))}:`);
+      for (const h of report.hooksRemoved) log(`  ${h}`);
+    }
     if (report.hooksAdded.length) {
       log(`${pre}add ${report.hooksAdded.length} hook(s) to ${slash(path.join(opts.target, "settings.json"))}:`);
       for (const h of report.hooksAdded) log(`  ${h}`);
@@ -539,7 +572,7 @@ export function install(opts, log = console.log) {
       log(`${pre}set ${s.key}: ${JSON.stringify(s.value)} in settings.json (${s.what}${s.value === SETTING_DEFAULTS.find((d) => d.key === s.key).on ? `; --no-${s.flag} turns it off` : ""})`);
     }
     if (report.settingsBackup) log(`settings backup: ${report.settingsBackup}`);
-    else if (!report.hooksAdded.length && !report.settingsSet.length) log("settings.json unchanged");
+    else if (!report.hooksAdded.length && !report.hooksRemoved.length && !report.settingsSet.length) log("settings.json unchanged");
   }
   for (const i of report.instructions) {
     const block = INSTRUCTION_BLOCKS.find((b) => b.id === i.id);

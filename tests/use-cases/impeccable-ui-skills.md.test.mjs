@@ -14,8 +14,8 @@ const read = (...p) => readFileSync(path.join(ROOT, ...p), "utf8");
 const rel = (name) => path.relative(ROOT, skillDir(name)).replaceAll("\\", "/");
 const skill = (name) => read(rel(name), "SKILL.md");
 const RULES = `${rel("implement-to-pr")}/reference/delivery-rules.md`;
-// The files that do design work: three UI skills and the delivery pipelines' shared UI gate.
-const UI_CALLERS = [...["ux-mockup", "ui-critique-loop", "ui-finalize"].map((n) => `${rel(n)}/SKILL.md`), RULES];
+// The files that do design work: two UI skills and the delivery pipelines' shared UI gate.
+const UI_CALLERS = [...["ux-mockup", "ui-critique-loop"].map((n) => `${rel(n)}/SKILL.md`), RULES];
 const front = (text) => /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text)[1];
 const field = (text, key) => new RegExp(`^${key}: "?(.*?)"?$`, "m").exec(front(text))?.[1];
 
@@ -64,16 +64,6 @@ test("the automatic UI gate never runs overdrive", () => {
   assert.ok(!rules.slice(rules.indexOf("## UI gate")).includes("/impeccable overdrive"), "the UI gate runs overdrive");
 });
 
-test("ui-finalize gates on the score, lets the owner pick overdrive, then hardens, polishes and re-critiques", () => {
-  const text = skill("ui-finalize");
-  const at = (s) => text.indexOf(s);
-  const order = ["/ui-critique-loop --score <threshold> <target>", "/impeccable overdrive <target>", "/impeccable harden <target>", "/impeccable polish <target>", "## Phase 5"];
-  for (let i = 1; i < order.length; i++) assert.ok(at(order[i - 1]) > 0 && at(order[i - 1]) < at(order[i]), `${order[i - 1]} must come before ${order[i]}`);
-  assert.match(text, /Stop and ask the owner to choose/);
-  assert.match(text, /choose exactly one recovery command/);
-  assert.match(text, /never start another recovery on your own/);
-});
-
 test("ui-critique-loop keeps its strict, blinded, bounded scoring rules", () => {
   const text = skill("ui-critique-loop");
   for (const phrase of [
@@ -87,7 +77,7 @@ test("ui-critique-loop keeps its strict, blinded, bounded scoring rules", () => 
 });
 
 test("the UI skills are typed and invoked like the rest, with short descriptions", () => {
-  for (const name of ["ui-critique-loop", "ui-finalize", "ux-mockup"]) {
+  for (const name of ["ui-critique-loop", "ux-mockup"]) {
     const text = skill(name);
     assert.equal(field(text, "user-invocable"), "true", name);
     assert.equal(field(text, "disable-model-invocation"), "false", name);

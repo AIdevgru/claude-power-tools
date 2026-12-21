@@ -1,6 +1,6 @@
 # Use case: shipping third-party skills unmodified
 
-The UI skills (`ux-mockup`, `ui-critique-loop`, `ui-finalize`, and the delivery pipelines' UI gate) lean on
+The UI skills (`ux-mockup`, `ui-critique-loop`, and the delivery pipelines' UI gate) lean on
 Impeccable, and anyone asking about a codebase benefits from graphify. Both are
 Apache-2.0, so the collection bundles them instead of sending people off to
 install them separately.

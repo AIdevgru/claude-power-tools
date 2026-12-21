@@ -27,11 +27,10 @@ function textFiles(dir, out = []) {
 const VENDORED = new Set(Object.values(readJson(REPO, "vendor.lock.json")).flatMap((l) => Object.keys(l.files)));
 const firstParty = (file) => !VENDORED.has(rel(file));
 
-// The split the release plan settled on.
+// The skills that get used, in the plugin that ships each.
 const EXPECTED = {
-  "power-tools": ["all", "combine-prs", "drain-pr-queue", "finish-pr", "fleet-manager", "fleet-status", "git-guard", "implement-to-pr", "issues-to-plan", "pr-dashboard", "request-inbox", "show-email", "show-model", "show-usage", "ticket-to-pr", "ticket-triage", "update", "usage-handoff"],
-  "power-tools-ui": ["impeccable", "screenreader", "ui-critique-loop", "ui-finalize", "ux-mockup", "video"],
-  "power-tools-projects": ["deploy", "new-project", "project"],
+  "power-tools": ["all", "combine-prs", "finish-pr", "git-guard", "implement-to-pr", "pr-dashboard", "ticket-to-pr", "update", "usage-handoff"],
+  "power-tools-ui": ["impeccable", "screenreader", "ui-critique-loop", "ux-mockup"],
 };
 
 test("every skill is in exactly one plugin, and layout.mjs agrees with the folders", () => {
@@ -54,7 +53,7 @@ test("every skill is in exactly one plugin, and layout.mjs agrees with the folde
   for (const old of ["skills", "agents", "hooks", "evals"]) assert.ok(!existsSync(path.join(REPO, old)), `${old}/ is back at the repo root`);
 });
 
-test("the marketplace serves the three plugin folders and renames the old plugin", () => {
+test("the marketplace serves both plugin folders and renames the old plugin", () => {
   const market = readJson(REPO, ".claude-plugin", "marketplace.json");
   assert.equal(market.name, "aidevgru");
   assert.deepEqual(market.renames, { "claude-power-tools": "power-tools" });
@@ -80,9 +79,8 @@ test("each plugin's hooks run scripts inside that plugin, and only power-tools-u
       }
     }
   }
-  assert.deepEqual([...new Set(scripts["power-tools"])].sort(), ["fleet-manager", "git-guard", "request-inbox", "update", "usage-handoff"]);
+  assert.deepEqual([...new Set(scripts["power-tools"])].sort(), ["git-guard", "update", "usage-handoff"]);
   assert.deepEqual(scripts["power-tools-ui"], []);
-  assert.deepEqual(scripts["power-tools-projects"], ["project"]);
   assert.ok(!existsSync(path.join(pluginDir("power-tools-ui"), "hooks", "hooks.json")), "power-tools-ui registers no hooks");
 
   for (const plugin of Object.keys(PLUGINS)) {
@@ -128,7 +126,7 @@ test("every <plugin>:<skill> name points at the plugin that ships the skill", ()
   const problems = [];
   for (const file of files.filter(firstParty)) {
     const text = readFileSync(file, "utf8");
-    for (const [ref, prefix, skill] of text.matchAll(/\b(claude-power-tools|power-tools(?:-ui|-projects)?):([a-z0-9][a-z0-9-]*)/g)) {
+    for (const [ref, prefix, skill] of text.matchAll(/\b(claude-power-tools|power-tools(?:-ui)?):([a-z0-9][a-z0-9-]*)/g)) {
       if (!(skill in skillMap())) continue;
       if (prefix !== pluginOf(skill)) problems.push(`${rel(file)}: ${ref} (the skill is in ${pluginOf(skill) ?? "no plugin"})`);
     }
@@ -141,7 +139,7 @@ test("a skill that calls a skill from another plugin says which plugin to instal
   for (const plugin of Object.keys(PLUGINS)) {
     for (const file of textFiles(pluginDir(plugin)).filter(firstParty).filter((f) => f.endsWith(".md"))) {
       const text = readFileSync(file, "utf8");
-      const others = new Set([...text.matchAll(/\b(power-tools(?:-ui|-projects)?):[a-z0-9-]+/g)].map((m) => m[1]).filter((p) => p !== plugin));
+      const others = new Set([...text.matchAll(/\b(power-tools(?:-ui)?):[a-z0-9-]+/g)].map((m) => m[1]).filter((p) => p !== plugin));
       for (const other of others) {
         if (!new RegExp(`\`${other}\` plugin|the ${other} plugin`).test(text)) problems.push(`${rel(file)} calls into ${other} without saying to install it`);
       }

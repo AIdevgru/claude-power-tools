@@ -38,9 +38,9 @@ test("the plan refreshes installed skills, and adds new ones only with --all", (
 });
 
 test("a skill the new version retired is split from ones it just stopped shipping", async () => {
-  const p = plan(["a", "old", "gone"], ["a"], { retired: { old: "a --flag" } });
+  const p = plan(["a", "old", "bare", "gone"], ["a"], { retired: { old: "a --flag", bare: null } });
   assert.deepEqual(p.update, ["a"]);
-  assert.deepEqual(p.retired, [{ name: "old", use: "a --flag" }]);
+  assert.deepEqual(p.retired, [{ name: "old", use: "a --flag" }, { name: "bare", use: null }], "one with no replacement is retired too");
   assert.deepEqual(p.removed, ["gone"]);
   assert.deepEqual(plan(["a"], ["a"]).retired, []);
   // Read from the clone's own layout.mjs; a clone without one retires nothing.
@@ -49,7 +49,7 @@ test("a skill the new version retired is split from ones it just stopped shippin
 });
 
 test("new skills count only in the groups the install has; --all never adds graphify", () => {
-  const groupOf = { fleet: "core", fresh: "core", "ux-mockup": "ui", deploy: "projects", graphify: "graphify" };
+  const groupOf = { fleet: "core", fresh: "core", "ux-mockup": "ui", graphify: "graphify" };
   const available = Object.keys(groupOf);
   const core = plan(["fleet"], available, { all: true, groups: ["core"], groupOf });
   assert.deepEqual(core.added, ["fresh"]);
@@ -114,7 +114,7 @@ test("a plugin update covers each of our plugins installed here, and installs on
   const scoped = JSON.stringify([
     { id: "power-tools@aidevgru", scope: "user", enabled: true },
     { id: "power-tools-ui@aidevgru", scope: "project", enabled: false, projectPath: path.join(tmpdir(), "some-other-project") },
-    { id: "power-tools-projects@aidevgru", scope: "managed", enabled: true },
+    { id: "claude-power-tools@aidevgru", scope: "managed", enabled: true },
   ]);
   assert.deepEqual(listedPlugins(scoped, project), ["power-tools"]);
   const local = JSON.stringify([{ id: "power-tools-ui@aidevgru", scope: "local", projectPath: project }]);
@@ -127,11 +127,11 @@ test("a plugin update covers each of our plugins installed here, and installs on
   assert.deepEqual(old, ["claude-power-tools"]);
   assert.deepEqual(cmds(old), ["plugin install power-tools@aidevgru"]);
   const { hints } = pluginSteps(old);
-  assert.match(hints.join("\n"), /Not installed here: power-tools-ui, power-tools-projects/);
-  assert.match(hints.join("\n"), /claude plugin install power-tools-projects@aidevgru/);
+  assert.match(hints.join("\n"), /Not installed here: power-tools-ui\. Add with:/);
+  assert.match(hints.join("\n"), /claude plugin install power-tools-ui@aidevgru/);
   // Old record and power-tools both listed: the update may fall back to an install of power-tools only.
   assert.deepEqual(fallback(["claude-power-tools", "power-tools", "power-tools-ui"]), ["power-tools@aidevgru"]);
-  assert.deepEqual(pluginSteps(["claude-power-tools", "power-tools", "power-tools-ui", "power-tools-projects"]).hints, []);
+  assert.deepEqual(pluginSteps(["claude-power-tools", "power-tools", "power-tools-ui"]).hints, []);
   // Nothing listed (the list failed): update the core plugin, which /update runs from.
   assert.deepEqual(cmds([]), ["plugin update power-tools@aidevgru"]);
 });
@@ -291,25 +291,25 @@ const doctor = (target, ...args) => {
 };
 
 test("the doctor probes every installed hook through its link, and the hook stays silent when all is well", () => {
-  const target = linkedInstall("update,git-guard,project,request-inbox,fleet-manager");
+  const target = linkedInstall("update,git-guard,usage-handoff");
   const r = doctor(target);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /All 4 hooks respond \(git-guard, fleet-manager, request-inbox, project\)/);
+  assert.match(r.stdout, /All 2 hooks respond \(git-guard, usage-handoff\)/);
   assert.equal(doctor(target, "--hook").stdout, "");
 });
 
 test("the doctor names a hook that doesn't run or isn't registered for an event it needs", async () => {
   const skills = tmp("cpt-doc-skills-");
-  mkdirSync(path.join(skills, "project", "scripts"), { recursive: true });
-  writeFileSync(path.join(skills, "project", "scripts", "projects.mjs"), "throw new Error('Cannot find module x');\n");
+  mkdirSync(path.join(skills, "usage-handoff", "scripts"), { recursive: true });
+  writeFileSync(path.join(skills, "usage-handoff", "scripts", "usage.mjs"), "throw new Error('Cannot find module x');\n");
   mkdirSync(path.join(skills, "git-guard"));
   linkDir(path.join(skillDir("git-guard"), "scripts"), path.join(skills, "git-guard", "scripts"));
   const problems = await diagnose(skills, { hooks: {} });
-  assert.deepEqual(problems.map((p) => p.skill), ["git-guard", "project"]);
+  assert.deepEqual(problems.map((p) => p.skill), ["git-guard", "usage-handoff"]);
   assert.match(problems[0].problem, /isn't registered in settings\.json for PreToolUse, PostToolUse, UserPromptSubmit/);
   assert.match(problems[1].problem, /doesn't run \(.*Cannot find module x/);
   // Plugin installs register hooks through hooks.json, so only the probe runs.
-  assert.deepEqual((await diagnose(skills, null)).map((p) => p.skill), ["project"]);
+  assert.deepEqual((await diagnose(skills, null)).map((p) => p.skill), ["usage-handoff"]);
   assert.ok(isPlugin(path.join("home", ".claude", "plugins", "cache", "cpt", "skills"), {}));
   assert.ok(!isPlugin(path.join("home", ".claude", "skills"), {}));
   // Run straight from a clone, the doctor isn't a plugin install either.
@@ -324,7 +324,7 @@ test("the doctor names a hook that doesn't run or isn't registered for an event 
   assert.equal(gap.skill, "git-guard");
   assert.match(gap.problem, /for UserPromptSubmit$/);
   const full = { hooks: { ...partial.hooks, UserPromptSubmit: [group] } };
-  assert.deepEqual((await diagnose(skills, full)).map((p) => p.skill), ["project"]);
+  assert.deepEqual((await diagnose(skills, full)).map((p) => p.skill), ["usage-handoff"]);
 });
 
 test("graphify version drift is reported in both directions", () => {

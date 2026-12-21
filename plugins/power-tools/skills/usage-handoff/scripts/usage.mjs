@@ -36,7 +36,7 @@
 //   show [model|email|usage] [on|off|toggle]
 //                                Switch one part of the status line (all on by default; stored in
 //                                config.json). With no value it prints the part's setting, with no
-//                                part every part's. /show-model, /show-email and /show-usage run it.
+//                                part every part's. /usage-handoff show runs it.
 //   accounts [--json]          Every account this machine has logged in to, with its last usage
 //                                and resets. `accounts forget EMAIL` drops one.
 //
@@ -421,7 +421,7 @@ function writeConfig(patch) {
 
 const setHook = (value) => writeConfig({ hook: value });
 
-// The status line's parts, each with its own switch (/show-model, /show-email, /show-usage). All
+// The status line's parts, each with its own switch (/usage-handoff show). All
 // are on unless config.json's `show` turns one off.
 export const SHOW_PARTS = { model: "the session's model", email: "the logged-in account", usage: "each window's usage and reset" };
 // Own keys only: "constructor" or "toString" isn't a part.
