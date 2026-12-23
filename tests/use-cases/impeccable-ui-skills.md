@@ -1,6 +1,6 @@
 # Use case: the UI skills run Impeccable, not an imitation of it
 
-`ux-mockup`, `ui-critique-loop` and `ui-finalize` do design work, and so does the UI gate
+`ux-mockup` and `ui-critique-loop` do design work, and so does the UI gate
 that the delivery pipelines share in `delivery-rules.md`. Each design step is a real
 `/impeccable <command> <target>` call, so it gets Impeccable's context setup (PRODUCT.md,
 DESIGN.md, the surface brief), its craft rules and its detector. A step done from memory,
@@ -18,10 +18,8 @@ or from reading one reference file, skips all three.
    gate runs `ui-critique-loop --score 38` on the page, then the UX and Design persona
    review, whose fixes go through `/impeccable <command> <target>`. It never runs
    overdrive on its own.
-4. Riley wants an ambitious finish for the release, so they run
-   `/ui-finalize --score 37 settings`. It passes the score gate first, then proposes
-   overdrive directions and waits for Riley to pick one, then hardens, polishes and runs
-   a final blinded critique, in that order. `ux-mockup`, by contrast, picks the
+4. Riley wants an ambitious finish for the release, so they run Impeccable's overdrive
+   command themselves and pick a direction. `ux-mockup`, by contrast, picks the
    recommended overdrive direction itself and logs it.
 5. Every flag uses double dashes: `--score N`, `--rating N`, `--no-overdrive`. Riley's
    old habit of typing `-score 37` still works until 0.7.0, and each skill says so; no

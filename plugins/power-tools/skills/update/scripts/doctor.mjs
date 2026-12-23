@@ -18,9 +18,6 @@ import { fileURLToPath } from "node:url";
 // skill -> its hook script (relative to the skills folder) and the events it must be registered for.
 export const PROBES = {
   "git-guard": { script: "git-guard/scripts/git-guard.mjs", events: ["PreToolUse", "PostToolUse", "UserPromptSubmit"] },
-  "fleet-manager": { script: "fleet-manager/scripts/debounce.mjs", events: ["UserPromptSubmit", "PreToolUse"] },
-  "request-inbox": { script: "request-inbox/scripts/inbox.mjs", events: ["SessionStart"] },
-  project: { script: "project/scripts/projects.mjs", events: ["SessionStart"] },
   "usage-handoff": { script: "usage-handoff/scripts/usage.mjs", events: ["UserPromptSubmit", "PostToolUse"] },
 };
 
@@ -34,7 +31,7 @@ export function hookCommands(settings, event) {
 
 // Problems with the hooks under skillsDir: [{ skill, problem }]. settings = null skips the
 // registration check (plugin installs register hooks through the plugin's hooks.json). The probes
-// run in parallel, so a SessionStart doctor costs one probe's time, not five.
+// run in parallel, so a SessionStart doctor costs one probe's time, not one per hook.
 export async function diagnose(skillsDir, settings, run = selfTest) {
   const installed = Object.entries(PROBES).filter(([skill]) => existsSync(path.join(skillsDir, skill)));
   const results = await Promise.all(installed.map(([, p]) => run(path.join(skillsDir, p.script))));
@@ -62,7 +59,7 @@ export function selfTest(file) {
 // Plugin installs register their hooks through the plugin's hooks.json, not settings.json. Plugin
 // hooks get CLAUDE_PLUGIN_ROOT, and a plugin's files live in Claude Code's plugin cache (for
 // /update runs). A clone's own plugins/<name>/skills folder is not a plugin install. Each plugin
-// probes only its own skills: the power-tools doctor can't see power-tools-projects' hook.
+// probes only its own skills.
 export const isPlugin = (skillsDir, env = process.env) => Boolean(env.CLAUDE_PLUGIN_ROOT) || /[\\/]plugins[\\/](?:cache|marketplaces)[\\/]/.test(skillsDir);
 
 const cmp = (a, b) => {

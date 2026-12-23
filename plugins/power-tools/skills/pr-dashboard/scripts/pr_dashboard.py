@@ -2,7 +2,7 @@
 """pr-dashboard: one fixed board for the current GitHub repo (PRs, CI queue, peer sessions).
 
 Facts (PRs, combined-PR membership, CI runs, the CI queue, Codex threads, peer status files and
-request-inbox claims) come from code. A headless `claude -p` call only answers a small fixed
+inbox claims) come from code. A headless `claude -p` call only answers a small fixed
 template (one-line summary, merge order, labels, notes, contradictions, Needs you); its answer
 is validated here and never supplies a number. Read-only: gh is only ever queried.
 

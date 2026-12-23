@@ -38,3 +38,9 @@ without her there.
 
 The job lives only in this session, so closing the session before 5:30 cancels it. With no
 message after the time, she gets the usage line and nothing is scheduled.
+
+## Whatever else is running
+
+On Windows the skill finds its session in the list of running processes. Another program there may
+have an arrow, a bullet or an accented letter in its command line. The list is still read, and her
+session still closes.

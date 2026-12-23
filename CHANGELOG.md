@@ -6,6 +6,23 @@ version lives in `package.json` and in each `plugins/<plugin>/.claude-plugin/plu
 
 ## Unreleased
 
+### Removed
+
+- **The collection is down to the 14 skills that get used, from 28.** The next `/update --force` or
+  installer run takes a removed skill's link out (a copy is backed up) and its hooks out of
+  `settings.json`.
+  - **Replaced by a skill that stays:** `fleet-manager` and `fleet-status` (`/pr-dashboard`),
+    `drain-pr-queue` (`/combine-prs`), `ticket-triage` (`/ticket-to-pr`), `issues-to-plan`
+    (`/implement-to-pr --review-plan`), `ui-finalize` (`/ui-critique-loop`), and `show-model`,
+    `show-email` and `show-usage` (`/usage-handoff show`).
+  - **Gone with nothing in their place:** `request-inbox`, `video`, and the whole
+    `power-tools-projects` plugin (`new-project`, `project`, `deploy`) with the installer's
+    `projects` group. If you installed that plugin, run
+    `claude plugin uninstall power-tools-projects@aidevgru` before you update, or 0.7.0's `/update`
+    stops when it can't find it.
+  - The `triaged-label` and `merge-deploys` settings, and the `FLEET_MANAGER_*`,
+    `CLAUDE_INBOX_DIR` and `POWER_TOOLS_HOME` variables, no longer do anything.
+
 ### Added
 
 - **Disk hygiene rules in `CLAUDE.md` and `AGENTS.md`.** A core install (a plain installer run,
@@ -27,9 +44,9 @@ version lives in `package.json` and in each `plugins/<plugin>/.claude-plugin/plu
     yet. `--skills pr-dashboard` alone gets only the skill. A value already
     there (from `/config` or by hand) stays. `--no-remote-control` stores `false`. The defaults
     live in one table, `SETTING_DEFAULTS` in `scripts/install.mjs`, so more can be added.
-  - **`/show-model`, `/show-email`, `/show-usage`:** switch each part of usage-handoff's status
-    line. With no argument the command flips its part; `on` or `off` sets it. The setting is in
-    `~/.claude/usage-handoff/config.json` and covers every session. Email off also drops the
+  - **`/usage-handoff show [model|email|usage] [on|off|toggle]`:** switches each part of its status
+    line. The setting is in `~/.claude/usage-handoff/config.json` and covers every session. Email
+    off also drops the
     `(+1)` account count; usage off keeps a handoff in progress on the line. If the status line
     isn't set up yet, the command says how.
 
@@ -75,27 +92,6 @@ version lives in `package.json` and in each `plugins/<plugin>/.claude-plugin/plu
     barriers by severity with what NVDA said, a WCAG criterion and a fix, the walk-through and
     tester checks. A transcript of everything NVDA said goes with it.
   - `/screenreader keys-off` stops key presses again. Windows only.
-- **`/video <request>` makes the video you describe and hands back an MP4.**
-  - **Plan:** `video.mjs plan` settles the length (20 s by default, at most 10 minutes), the size
-    (`1080p`, `720p`, `4k`, `vertical`, `square`, `portrait` or `WxH` with even sides) and the fps.
-    The skill says what it picked and asks only when something essential is missing.
-  - **Storyboard:** Claude writes `storyboard.md`. Its frame counts must add up to the planned total.
-  - **Build:** Claude builds the video in a Remotion project copied from the bundled template.
-    - The template has one 2D scene, one `@remotion/three` scene, a fade between them and Inter
-      from Google Fonts.
-    - Every package is pinned to an exact version; `video.mjs add` keeps added `@remotion/*`
-      packages on the same version.
-  - **Check and render:** the skill renders stills at key frames and looks at them, fixing problems
-    for up to three rounds. Then it renders the MP4 and reports the path, duration, size, fps and
-    file size.
-  - **Output:** videos go to `videos/<date>-<slug>/` in a git repo, otherwise to `~/.claude/video/`.
-  - **Rules:**
-    - Audio comes only from files you give it, with captions when there's no voice.
-    - It never uses characters, logos or music you didn't supply.
-    - SKILL.md states Remotion's license: free for individuals, companies with up to 3 employees
-      and non-profits; other companies need a Company License.
-  - **Windows:** `npm` is run through node's own `npm-cli.js` where it can be found, because cmd can
-    miss programs that are on PATH.
 - **usage-handoff keeps track of every account you log in with.** Each usage reading is filed
   under the account it was taken with (from Claude Code's `.claude.json`, never the token), in
   `~/.claude/usage-handoff/accounts.json`. After `/login` to another account, the others keep
@@ -121,6 +117,11 @@ version lives in `package.json` and in each `plugins/<plugin>/.claude-plugin/plu
 
 ### Fixed
 
+- **The installer removes the hooks of a skill it retires.** Before, it took out the skill and left
+  its hooks in `settings.json`, where they failed on every event. Only hooks that run a script from
+  the retired skill's own folder go, after a backup.
+- **`/all` closes its session on Windows whatever else is running.** A program with an arrow, a
+  bullet or a similar character in its command line made the process list unreadable, so nothing closed.
 - **usage-handoff resumes when a limit resets early.** It used to wait for the predicted reset
   time even when the window had already reset. While waiting, the waker now checks the shared
   reading, and the status line says `reset early, resuming`.
@@ -144,7 +145,7 @@ version lives in `package.json` and in each `plugins/<plugin>/.claude-plugin/plu
   (resets Sun 4:00 PM EST)`, with 5h always first. Before, one reset time followed both windows, so it wasn't clear which
   one it belonged to.
 - **Times shown to the owner are 12-hour with AM or PM** (`12:10 AM EST`), in usage-handoff, the
-  status line and the fleet-manager and fleet-status reports. Logs and handoff files keep UTC.
+  status line and the reports. Logs and handoff files keep UTC.
 - **ux-mockup follows four new design rules:**
   - **Core flows first.** Stage 1 names the few tasks most users come to do. The mockup, the
     critique and the persona reviews start there.

@@ -6,7 +6,7 @@ job at a time.
 1. She types `/pr-dashboard`. The skill asks every peer session for a one-line
    status, written to a status file under `~/.claude/pr-dashboard/status/`.
 2. A script collects the facts (PRs in merge order, CI shards, queue position
-   and ETA, combined-PR membership, request-inbox claims), and a headless
+   and ETA, combined-PR membership, inbox claims), and a headless
    Claude only fills a fixed template: a one-line summary, short PR labels,
    notes and a "Needs you" list. Any number the model invents is rejected.
 3. Ana sees one table: `main` is red on two shards, #144 is next in the queue

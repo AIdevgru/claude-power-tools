@@ -13,7 +13,7 @@ Combine the PRs in `$ARGUMENTS` into one integration branch and one new PR, usin
 ## Ground rules
 
 - **Repo rules win.** Read the repo's `CLAUDE.md`/`AGENTS.md` first and follow them (worktree isolation, inbox and ownership protocols, tests and stories, migration rules, timestamps).
-- **Never touch the original PR branches.** No pushes, rebases or force-pushes to them; another session (Claude, Codex or a human) may own them. If the repo has a request inbox (see the `request-inbox` skill), check its `in-progress/` and recent `done/` files for ownership claims on each PR, and say which ones are owned elsewhere.
+- **Never touch the original PR branches.** No pushes, rebases or force-pushes to them; another session (Claude, Codex or a human) may own them. If the repo has a request inbox (`.claude-inbox/` or `.ForClaude/`), check its `in-progress/` and recent `done/` files for ownership claims on each PR, and say which ones are owned elsewhere.
 - **Never** merge the combined PR, deploy, use `--no-verify` or force-push. Pushing the new integration branch and helper `merge/*` branches is fine, with the repo's push command.
 - **Isolate.** Every merge runs in its own worktree created from a fetched commit (`git worktree add -b <branch> <path> <sha>`). Never `git checkout` or `git stash` in the main checkout. Use absolute paths and `git -C` everywhere.
 - **Keep validation light while merging.** Parallel merge agents run only typecheck, targeted lint, pure unit tests and cheap tooling tests: no browsers, dev servers, database integration suites or full lanes, because parallel heavy runs exhaust memory. The full gate runs once, on the final branch.

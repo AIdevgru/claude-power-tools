@@ -10,12 +10,12 @@
 ## Where things live
 
 ```text
-.claude-plugin/marketplace.json     the aidevgru marketplace: three plugins, plus the rename
+.claude-plugin/marketplace.json     the aidevgru marketplace: two plugins, plus the rename
                                     of the old claude-power-tools plugin to power-tools
 plugins/<plugin>/
   .claude-plugin/plugin.json        name, version (= package.json), description
   skills/<skill>/SKILL.md           the plugin's skills
-  agents/                           subagents (power-tools-ui only: Impeccable's)
+  agents/                           subagents (power-tools-ui only)
   hooks/hooks.json                  the plugin's hooks, as ${CLAUDE_PLUGIN_ROOT}/skills/<skill>/...
   evals/triggers/<case>/            trigger evals for the plugin's skills
 extras/graphify/                    installer-only skill (--with graphify); in no plugin
@@ -25,9 +25,9 @@ scripts/instructions/               rules the installer adds to CLAUDE.md and AG
 tests/                              repo checks and use-case stories with their tests
 ```
 
-The plugins are `power-tools` (fleet, PR and delivery skills, git-guard, `/update`),
-`power-tools-ui` (UX mockups, the UI critique loop, the finish pass, Impeccable) and
-`power-tools-projects` (new project to deploy, the project registry).
+The plugins are `power-tools` (PR and delivery skills, usage-handoff, git-guard, `/update`) and
+`power-tools-ui` (UX mockups, the UI critique loop, the screen reader test, Impeccable). To remove
+a skill, delete its folder, stories and tests, and add it to `RETIRED` in `scripts/layout.mjs`.
 
 `scripts/layout.mjs` is the only place that maps a skill to its folder. Its `PLUGINS` names each
 plugin folder and its installer group, and `EXTRAS` names installer-only skills; which skills a
@@ -40,7 +40,7 @@ a marketplace entry.
 Each plugin is copied into Claude Code's plugin cache on its own, so:
 
 - A file in a plugin never refers outside its plugin folder with `../`. A skill may use another
-  skill's scripts in the same plugin (`<SKILL_DIR>/../project/scripts/...`).
+  skill's scripts in the same plugin (`<SKILL_DIR>/../usage-handoff/scripts/...`).
 - A skill calls a skill in another plugin only by its Skill name, with the owning plugin's prefix
   (`power-tools-ui:impeccable`), and says which plugin to install when it isn't there.
 - `scripts/` and `tests/` aren't part of any plugin, so nothing inside a plugin imports them.
@@ -53,7 +53,7 @@ Each plugin is copied into Claude Code's plugin cache on its own, so:
 `npm test` covers:
 
 - the installer, the updater and the hook doctor
-- git-guard, the project registry and scaffolding, the inbox script and the debounce logic
+- git-guard and usage-handoff
 - the pr-dashboard Python suite, over sanitized fixtures
 - the vendored-file check
 - the plugin layout: one plugin per skill, hooks and `../` paths inside their plugin, plugin

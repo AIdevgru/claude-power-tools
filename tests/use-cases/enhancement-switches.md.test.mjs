@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { applySettingDefaults, install, parseArgs as parse, SETTING_DEFAULTS } from "../../scripts/install.mjs";
-import { skillDir, skillFile, skillModule } from "../../scripts/layout.mjs";
+import { RETIRED, skillFile, skillModule } from "../../scripts/layout.mjs";
 
 // Nothing here reads the real login or writes the real state folder.
 process.env.CLAUDE_CONFIG_DIR = mkdtempSync(path.join(tmpdir(), "switches-cfg-"));
@@ -82,7 +82,7 @@ test("the default comes with the core group: a one-skill install leaves it, /upd
   // /update reruns the installer with --skills; the manifest's recorded core group brings the default.
   const core = target();
   install(parseArgs(["--target", core, "--no-hooks"]), quiet);
-  const upd = install(parseArgs(["--target", core, "--skills", "fleet-status", "--force"]), quiet);
+  const upd = install(parseArgs(["--target", core, "--skills", "combine-prs", "--force"]), quiet);
   assert.deepEqual(upd.settingsSet.map((s) => s.key), ["remoteControlAtStartup"]);
   assert.equal(settingsOf(core).remoteControlAtStartup, true);
 });
@@ -106,7 +106,7 @@ test("--no-remote-control is written even with --no-hooks, so a later /update ke
   assert.deepEqual(r.hooksAdded, []);
   assert.ok(lines.some((l) => l.startsWith("set remoteControlAtStartup: false")), lines.join("\n"));
   assert.ok(!lines.some((l) => l.startsWith("hooks:")), "no word about hooks it was told to leave alone");
-  const upd = install(parseArgs(["--target", dir, "--skills", "fleet-status", "--force"]), quiet);
+  const upd = install(parseArgs(["--target", dir, "--skills", "combine-prs", "--force"]), quiet);
   assert.deepEqual(upd.settingsSet, []);
   assert.equal(settingsOf(dir).remoteControlAtStartup, false);
 });
@@ -211,15 +211,14 @@ test("usage.mjs show flips, sets and lists the parts, stored in config.json", ()
   }
 });
 
-test("/show-model, /show-email and /show-usage run usage-handoff's script next to them, only when typed", () => {
-  for (const part of ["model", "email", "usage"]) {
-    const name = `show-${part}`;
-    const text = readFileSync(skillFile(name, "SKILL.md"), "utf8");
-    assert.match(text, /^disable-model-invocation: true$/m, name);
-    assert.match(text, /^argument-hint: "\[on \| off\]"$/m, name);
-    assert.ok(text.includes(`node "USAGE" show ${part} <value>`), name);
-    assert.ok(text.includes("`toggle` when there is none"), name);
-    assert.ok(text.includes("<SKILL_DIR>/../usage-handoff/scripts/usage.mjs"), name);
-    assert.ok(existsSync(path.join(skillDir(name), "..", "usage-handoff", "scripts", "usage.mjs")), `${name}: the sibling script is missing`);
-  }
+test("/usage-handoff show passes the part and value to the script, and only the owner switches one", () => {
+  const text = readFileSync(skillFile("usage-handoff", "SKILL.md"), "utf8");
+  assert.match(text, /^argument-hint: ".*\| show \|.*"$/m);
+  const row = /^- \*\*`show \[model \| email \| usage\] \[on \| off \| toggle\]`\*\*: .*$/m.exec(text)?.[0];
+  assert.ok(row, "SKILL.md documents show and its values");
+  assert.deepEqual(Object.keys(m.SHOW_PARTS), ["model", "email", "usage"], "the parts the row names");
+  assert.ok(row.includes("`USAGE show` with the same words"));
+  assert.match(row, /Only the owner can ask for a switch/);
+  // The three commands it replaced point here when an install takes them out.
+  for (const part of Object.keys(m.SHOW_PARTS)) assert.equal(RETIRED[`show-${part}`], `usage-handoff show ${part}`);
 });

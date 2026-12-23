@@ -27,12 +27,12 @@ PRs and `ticket-to-pr` for tracker tickets.
 6. When a PR touches UI, every pipeline runs the one UI gate defined in the
    delivery rules: `ui-critique-loop --score <N>` on each surface, then the UX
    and Design persona review. `--no-ui` skips it. Overdrive isn't part of it;
-   Sam runs `/ui-finalize` when they want that.
+   Sam runs Impeccable's overdrive command when they want that.
 7. `implement-to-pr` and `finish-pr` each carry a Stop hook. A run that tries
    to stop with a progress report is sent back to work. It can only end with an
    `IMPLEMENT-` or `FINISH-` `COMPLETE:` line (or `BLOCKED:` with the reason).
    Each gate stays in place until it lets the run stop.
-8. `/new-project` hands its plan to `implement-to-pr`, so that skill can be
+8. Sam asks for a plan to be built in plain words. `implement-to-pr` can be
    invoked by Claude as well as typed. It still never merges without `--merge`.
    A brand-new repo with no GitHub remote gets a reviewed local branch instead
    of a PR.

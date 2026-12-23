@@ -59,7 +59,7 @@ export function detectMode(skillDir, manifest) {
 }
 
 // Which skills to refresh and which are new, given what was installed and what the new version has.
-// retired (skill -> replacement command, from the new version) splits the skills it no longer ships
+// retired (skill -> replacement command or null, from the new version) splits the skills it no longer ships
 // into retired ones, which its installer removes, and removed ones, which stay in place.
 // A skill is new only in a group the install has (groupOf: skill -> installer group of the new
 // version), so a core install isn't offered the ui, projects or graphify skills, and --all never
@@ -68,8 +68,8 @@ export function plan(installed, available, { all = false, groups = [], groupOf =
   const update = installed.filter((s) => available.includes(s));
   const added = available.filter((s) => !installed.includes(s) && groups.includes(groupOf[s]));
   const gone = installed.filter((s) => !available.includes(s));
-  const removed = gone.filter((s) => !retired[s]);
-  const retiring = gone.filter((s) => retired[s]).map((s) => ({ name: s, use: retired[s] }));
+  const removed = gone.filter((s) => !Object.hasOwn(retired, s));
+  const retiring = gone.filter((s) => Object.hasOwn(retired, s)).map((s) => ({ name: s, use: retired[s] }));
   return { update, added, removed, retired: retiring, install: all ? [...update, ...added] : update };
 }
 
@@ -89,7 +89,7 @@ export async function skillGroups(repo) {
   return Object.fromEntries(Object.entries(skillMap(repo)).map(([name, s]) => [name, s.group]));
 }
 
-// skill -> replacement command for the skills a clone or download retired (0.7 and later).
+// skill -> replacement command (null: none) for the skills a clone or download retired (0.7 and later).
 export async function retiredSkills(repo) {
   const file = path.join(repo, "scripts", "layout.mjs");
   if (!existsSync(file)) return {};
@@ -154,11 +154,11 @@ function report(lines, force) {
   if (!force) console.log("\nNothing changed. Run /update --force to apply.");
 }
 
-// The collection ships as three plugins since 0.6. 0.5 had one, claude-power-tools, which the
+// The collection ships as separate plugins since 0.6. 0.5 had one, claude-power-tools, which the
 // marketplace renames to power-tools: the rename moves the enabled setting, but the old install
 // record stays, and `claude plugin update power-tools` says it isn't installed. So an old install
 // gets `claude plugin install power-tools` instead. That is the only install /update ever runs.
-export const PLUGINS = ["power-tools", "power-tools-ui", "power-tools-projects"];
+export const PLUGINS = ["power-tools", "power-tools-ui"];
 export const OLD_PLUGIN = "claude-power-tools";
 
 // True when dir is base or inside it (case-insensitive on Windows).
@@ -199,7 +199,7 @@ export function pluginSteps(listed) {
   for (const p of PLUGINS.slice(1)) if (has(p)) steps.push(["claude", ["plugin", "update", `${p}@${MARKETPLACE}`]]);
   const missing = renamed ? PLUGINS.slice(1).filter((p) => !has(p)) : [];
   const hints = missing.length
-    ? [`Since 0.6 the skills ship as three plugins. Not installed here: ${missing.join(", ")}. Add with:`, ...missing.map((p) => `  claude plugin install ${p}@${MARKETPLACE}`)]
+    ? [`Since 0.6 the skills ship as separate plugins. Not installed here: ${missing.join(", ")}. Add with:`, ...missing.map((p) => `  claude plugin install ${p}@${MARKETPLACE}`)]
     : [];
   return { steps, hints };
 }
@@ -288,7 +288,7 @@ async function updateCopy(manifest, target, opts) {
 function newSkillLines(p, opts) {
   const out = [];
   if (p.added.length) out.push(opts.all ? `Also installing new skills: ${p.added.join(", ")}` : `New skills available (add with --all): ${p.added.join(", ")}`);
-  for (const r of p.retired) out.push(`Retired: ${r.name}, which the update removes (use /${r.use})`);
+  for (const r of p.retired) out.push(`Retired: ${r.name}, which the update removes${r.use ? ` (use /${r.use})` : ""}`);
   if (p.removed.length) out.push(`No longer shipped (left in place): ${p.removed.join(", ")}`);
   return out;
 }

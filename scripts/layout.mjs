@@ -22,16 +22,32 @@ export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const PLUGINS = {
   "power-tools": { group: "core", dir: "plugins/power-tools" },
   "power-tools-ui": { group: "ui", dir: "plugins/power-tools-ui" },
-  "power-tools-projects": { group: "projects", dir: "plugins/power-tools-projects" },
 };
 
 // Installer-only skills, each its own group. Opt-in: not part of the default install or --all.
 export const EXTRAS = { graphify: "extras/graphify" };
 
-// Skills a release removed, and the command that replaces each. An install or /update run takes
-// a recorded one out of <target>/skills (a link is removed, a copy is backed up) and out of the
-// manifest. Keep an entry for a few releases, so installs that skip versions still get it.
-export const RETIRED = { "ship-plan": "implement-to-pr --review-plan --merge" };
+// Skills a release removed, and the command that replaces each (null: nothing does). An install or
+// /update run takes a recorded one out of <target>/skills (a link is removed, a copy is backed up),
+// out of the manifest, and its hooks out of settings.json. Keep an entry for a few releases, so
+// installs that skip versions still get it.
+export const RETIRED = {
+  "ship-plan": "implement-to-pr --review-plan --merge", // retired in 0.7.0; the rest after it
+  "deploy": null,
+  "drain-pr-queue": "combine-prs",
+  "fleet-manager": "pr-dashboard",
+  "fleet-status": "pr-dashboard",
+  "issues-to-plan": "implement-to-pr --review-plan",
+  "new-project": null,
+  "project": null,
+  "request-inbox": null,
+  "show-email": "usage-handoff show email",
+  "show-model": "usage-handoff show model",
+  "show-usage": "usage-handoff show usage",
+  "ticket-triage": "ticket-to-pr",
+  "ui-finalize": "ui-critique-loop",
+  "video": null,
+};
 
 // The installer's --with groups, in install order. --all takes every plugin group, not extras.
 export const GROUPS = [...Object.values(PLUGINS).map((p) => p.group), ...Object.keys(EXTRAS)];
@@ -84,7 +100,7 @@ export const skillModule = (name, rel) => import(pathToFileURL(skillFile(name, r
 // The plugin that ships a skill, or null for an extra (graphify) or an unknown name.
 export const pluginOf = (name, root = REPO) => skillMap(root)[name]?.plugin ?? null;
 
-// The skills in the given installer groups (core, ui, projects, graphify). Pass a skillMap you
+// The skills in the given installer groups (core, ui, graphify). Pass a skillMap you
 // already have as `map` to skip rescanning the folders.
 export function skillsInGroups(groups, root = REPO, map = skillMap(root)) {
   const unknown = groups.filter((g) => !GROUPS.includes(g));

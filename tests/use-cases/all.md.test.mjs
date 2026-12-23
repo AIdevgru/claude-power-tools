@@ -1,6 +1,6 @@
 // Use case: tests/use-cases/all.md
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -107,6 +107,19 @@ test("parsePs reads ps output, and listProcesses sees this test's own process", 
   const me = listProcesses().find((p) => p.pid === process.pid);
   assert.ok(me, "this process is listed");
   assert.equal(me.ppid, process.ppid);
+});
+
+test("a program whose command line has arrows or bullets doesn't break the process list", async () => {
+  // Windows PowerShell 5.1 turns these into raw control bytes in the console code page, which isn't JSON.
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "a \u2192 b \u2022 c \u00e9"], { stdio: "ignore", windowsHide: true });
+  try {
+    await new Promise((resolve, reject) => child.once("spawn", resolve).once("error", reject));
+    const p = listProcesses().find((q) => q.pid === child.pid);
+    assert.ok(p, "the child is listed");
+    if (process.platform === "win32") assert.ok(p.cmd.includes("a \u2192 b \u2022 c \u00e9"), p.cmd);
+  } finally {
+    child.kill();
+  }
 });
 
 test("quit.mjs runs when started through a linked install (a junction or symlink)", () => {

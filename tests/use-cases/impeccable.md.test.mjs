@@ -48,7 +48,7 @@ test("the vendored copy has no local edits", () => {
 });
 
 test("the other UI skills call it by name", () => {
-  for (const name of ["ux-mockup", "ui-critique-loop", "ui-finalize"]) {
+  for (const name of ["ux-mockup", "ui-critique-loop"]) {
     const text = readFileSync(skillFile(name, "SKILL.md"), "utf8");
     assert.ok(text.includes("power-tools-ui:impeccable") && /\/impeccable \w+/.test(text), name);
   }

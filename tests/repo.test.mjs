@@ -47,7 +47,7 @@ const vendoredSkills = new Set(
 const FIRST_PARTY_DESCRIPTION_MAX = 300;
 
 test("every skill has frontmatter whose name matches its folder", () => {
-  assert.ok(skillNames.length >= 15, skillNames.join(", "));
+  assert.ok(skillNames.length >= 14, skillNames.join(", "));
   for (const name of skillNames) {
     const file = skillFile(name, "SKILL.md");
     assert.ok(existsSync(file), `${name}: SKILL.md missing`);
@@ -101,6 +101,8 @@ test("no skill still refers to an old skill name", () => {
     "/manager", "gh-summary", "gh_summary", "merge-prs", "plan-to-merge", "implement-pr", "monitor-inbox", "read-inbox",
     "jira-act", "jira-triage", "impeccable-critique", "impeccable-finalize", "forclaude-inbox", "gh-merge-open-prs",
     "issue-list-implementation-plan", "/mock ", "skill: \"manager\"", "ship-plan",
+    "drain-pr-queue", "fleet-manager", "fleet-status", "issues-to-plan", "request-inbox", "ticket-triage", "ui-finalize", "/new-project",
+    "/show-model", "/show-email", "/show-usage", "power-tools-projects",
   ];
   for (const file of skillDirs().flatMap((d) => textFiles(d))) {
     const text = readFileSync(file, "utf8");
